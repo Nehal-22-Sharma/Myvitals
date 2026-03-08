@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>myVitals</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+    <style>
+        :root { --bg-color: #F4F6FA; --card-bg: #FFFFFF; --primary-blue: #007BFF; --bp-red: #F43F5E; --text-main: #1A1A1A; --text-muted: #6B7280; --danger-red: #EF4444; --emerald-green: #10B981; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-color); display: flex; justify-content: center; min-height: 100vh; overflow-x: hidden; }
+        .app-container { width: 100%; max-width: 400px; background-color: var(--bg-color); position: relative; padding: 20px; padding-bottom: 140px; } 
+
+        /* Header & Logo */
+        header { margin-bottom: 24px; margin-top: 10px; }
+        .header-main { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+        .app-logo { width: 32px; height: 32px; object-fit: contain; }
+        header h1 { color: #003366; font-size: 24px; font-weight: 700; margin: 0;}
+        header .greeting { color: var(--text-muted); font-size: 14px; font-weight: 600; }
+
+        /* Tabs & Navigation */
+        .tab-view { display: none; animation: fadeIn 0.3s ease; }
+        .tab-view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 400px; background: white; display: flex; justify-content: space-around; padding: 12px 0 20px 0; box-shadow: 0 -4px 20px rgba(0,0,0,0.05); z-index: 100; border-top-left-radius: 20px; border-top-right-radius: 20px; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-muted); cursor: pointer; transition: color 0.2s; width: 33.3%; -webkit-user-select: none; user-select: none; }
+        .nav-item.active-home { color: #1A1A1A; }
+        .nav-item.active-glucose { color: var(--primary-blue); }
+        .nav-item.active-bp { color: var(--bp-red); }
+        .nav-item span { font-size: 12px; font-weight: 600; }
+        .nav-item .material-symbols-outlined { font-size: 26px; }
+
+        /* Common UI Components */
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .section-header h2 { font-size: 18px; font-weight: 600; color: var(--text-main); margin: 0; }
+        
+        .text-btn { color: var(--primary-blue); background: none; border: none; font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 4px; -webkit-user-select: none; user-select: none; }
+        .text-btn.bp-color { color: var(--bp-red); }
+
+        .card { background: var(--card-bg); border-radius: 16px; padding: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04); margin-bottom: 24px; }
+
+        /* Charts */
+        .chart-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+        .chart-badge { background: #F0F4FF; color: var(--primary-blue); display: inline-block; padding: 4px 10px; border-radius: 20px; font-weight: 600;}
+        .chart-badge.bp-theme { background: #FFF1F2; color: var(--bp-red); }
+        .chart-container { width: 100%; height: 180px; clear: both; }
+
+        /* History Lists */
+        .history-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+        .history-item { display: flex; justify-content: space-between; align-items: flex-start; background: var(--card-bg); border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03); border-left: 4px solid var(--primary-blue); }
+        .history-item.bp-item { border-left: 4px solid var(--bp-red); }
+        .history-info .reading { font-size: 16px; font-weight: 700; color: var(--text-main); }
+        .history-info .context { font-size: 14px; font-weight: 400; color: var(--text-muted); }
+        .history-info .time { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: block; }
+        .history-info .notes { font-size: 12px; color: #9CA3AF; margin-top: 6px; display: block; font-style: italic; }
+        .delete-btn { color: #FECACA; background: none; border: none; cursor: pointer; transition: color 0.2s; padding: 4px; border-radius: 4px; margin-top: -4px; -webkit-user-select: none; user-select: none; }
+        .delete-btn:hover { color: var(--danger-red); background: #FEE2E2; }
+        .history-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+        
+        /* Buttons */
+        .export-btn { width: 100%; padding: 14px; background: #E5E7EB; color: #1A1A1A; border: none; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.2s; margin-top: 12px; -webkit-user-select: none; user-select: none; }
+        
+        .fab { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background-color: var(--primary-blue); color: white; border: none; border-radius: 30px; padding: 16px 32px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 20px rgba(0, 123, 255, 0.3); cursor: pointer; transition: all 0.3s; width: calc(100% - 40px); max-width: 360px; justify-content: center; z-index: 10; -webkit-user-select: none; user-select: none; }
+        .fab.bp-mode { background-color: var(--bp-red); box-shadow: 0 8px 20px rgba(244, 63, 94, 0.3); }
+
+        /* Modals */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); z-index: 2000; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal-card { background: white; padding: 24px; border-radius: 16px; width: 90%; max-width: 340px; }
+        .modal-card h3 { margin-bottom: 16px; }
+        .input-label { font-size: 12px; color: var(--text-muted); font-weight: bold; margin-bottom: 6px; display: block; text-transform: uppercase; letter-spacing: 0.5px;}
+        .modal-input { width: 100%; padding: 12px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 16px; margin-bottom: 16px; }
+        .modal-input.highlight { font-weight: bold; color: var(--primary-blue); font-size: 18px;}
+        .modal-input.highlight-bp { font-weight: bold; color: var(--bp-red); font-size: 18px;}
+        .row-inputs { display: flex; gap: 12px; }
+        .modal-select { width: 100%; padding: 12px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 16px; margin-bottom: 16px; background: white; }
+        .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px;}
+        .btn-cancel { padding: 10px 16px; border: none; background: #F3F4F6; color: #374151; border-radius: 8px; font-weight: 600; cursor: pointer; -webkit-user-select: none; user-select: none;}
+        .btn-save { padding: 10px 16px; border: none; background: var(--primary-blue); color: white; border-radius: 8px; font-weight: 600; cursor: pointer; -webkit-user-select: none; user-select: none;}
+        .btn-save.bp-btn { background: var(--bp-red); }
+
+        /* Camera Scanner Overlay */
+        .camera-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 1000; display: flex; flex-direction: column; transform: translateY(100%); transition: transform 0.3s ease-in-out; pointer-events: none; }
+        .camera-overlay.active { transform: translateY(0); pointer-events: all; }
+        .camera-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; color: white; position: absolute; top: 0; width: 100%; z-index: 1001; }
+        .close-btn { background: none; border: none; color: white; font-size: 28px; cursor: pointer; }
+        .video-container { flex-grow: 1; position: relative; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        #cameraFeed { min-width: 100%; min-height: 100%; object-fit: cover; }
+        .scan-box { position: absolute; width: 260px; height: 120px; border: 3px solid #007BFF; border-radius: 12px; box-shadow: 0 0 0 2000px rgba(0,0,0,0.6); transition: border-color 0.3s;}
+        .scan-box.bp-mode { border-color: var(--bp-red); height: 160px; }
+        .scan-instruction { position: absolute; bottom: -30px; color: white; font-size: 14px; text-align: center; width: 100%; font-weight: 600; }
+        .camera-controls { padding: 30px; display: flex; justify-content: center; background: #000; padding-bottom: 50px; }
+        .capture-btn { background: #FFFFFF; color: #000; border: none; border-radius: 30px; padding: 16px 40px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; cursor: pointer; -webkit-user-select: none; user-select: none;}
+        .capture-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header>
+            <div class="header-main">
+                <img src="https://img.icons8.com/fluency/48/heart-with-pulse.png" alt="myVitals Logo" class="app-logo">
+                <h1>myVitals</h1>
+            </div>
+            <p class="greeting" id="dynamicGreeting"></p>
+        </header>
+
+        <div id="tab-home" class="tab-view active">
+            <section>
+                <div class="section-header"><h2>Glucose Overview</h2></div>
+                <div class="card">
+                    <div class="chart-header">
+                        <span id="latestGlucoseText">Latest: -- mg/dL</span>
+                        <span class="chart-badge">7 Days</span>
+                    </div>
+                    <div class="chart-container"><canvas id="glucoseChart"></canvas></div>
+                </div>
+            </section>
+
+            <section>
+                <div class="section-header"><h2>Blood Pressure Overview</h2></div>
+                <div class="card">
+                    <div class="chart-header">
+                        <span id="latestBPText">Latest: --/-- mmHg</span>
+                        <span class="chart-badge bp-theme">7 Days</span>
+                    </div>
+                    <div class="chart-container"><canvas id="bpChart"></canvas></div>
+                </div>
+            </section>
+
+            <button class="export-btn" onclick="downloadPDFReport()">
+                <span class="material-symbols-outlined">description</span> Download Full Medical Report
+            </button>
+        </div>
+
+        <div id="tab-glucose" class="tab-view">
+            <section>
+                <div class="section-header">
+                    <h2>Glucose Logs</h2>
+                    <button class="text-btn" onclick="openGlucoseModal()">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">add</span> Add
+                    </button>
+                </div>
+                <div class="history-list" id="glucose-history-container"></div>
+            </section>
+        </div>
+
+        <div id="tab-bp" class="tab-view">
+            <section>
+                <div class="section-header">
+                    <h2>Blood Pressure Logs</h2>
+                    <button class="text-btn bp-color" onclick="openBPModal()">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">add</span> Add
+                    </button>
+                </div>
+                <div class="history-list" id="bp-history-container"></div>
+            </section>
+        </div>
+
+        <button id="mainFab" class="fab" onclick="openCamera()" style="display: none;">
+            <span class="material-symbols-outlined">camera_alt</span> <span id="fabText">Scan Glucose</span>
+        </button>
+
+        <nav class="bottom-nav">
+            <div id="nav-home" class="nav-item active-home" onclick="switchTab('home')">
+                <span class="material-symbols-outlined">dashboard</span>
+                <span>Home</span>
+            </div>
+            <div id="nav-glucose" class="nav-item" onclick="switchTab('glucose')">
+                <span class="material-symbols-outlined">water_drop</span>
+                <span>Glucose</span>
+            </div>
+            <div id="nav-bp" class="nav-item" onclick="switchTab('bp')">
+                <span class="material-symbols-outlined">monitor_heart</span>
+                <span>Pressure</span>
+            </div>
+        </nav>
+    </div>
+
+    <div class="modal-overlay" id="glucoseModal">
+        <div class="modal-card">
+            <h3 id="glucoseModalTitle">Add Glucose Reading</h3>
+            <label class="input-label">Glucose Level (mg/dL)</label>
+            <input type="number" id="glucoseInput" class="modal-input highlight" placeholder="e.g. 115" />
+            <label class="input-label">Reading Type</label>
+            <select id="glucoseContext" class="modal-select">
+                <option value="Fasting">Fasting</option>
+                <option value="Post Lunch (PPBS)">Post Lunch (PPBS)</option>
+                <option value="Random">Random</option> 
+            </select>
+            <label class="input-label">Notes (Optional)</label>
+            <input type="text" id="glucoseNotes" class="modal-input" placeholder="e.g. Tried new supplement..." style="font-size: 14px;" />
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeGlucoseModal()">Cancel</button>
+                <button class="btn-save" onclick="saveGlucoseReading()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="bpModal">
+        <div class="modal-card">
+            <h3 id="bpModalTitle">Add BP Reading</h3>
+            <div class="row-inputs">
+                <div style="flex: 1;">
+                    <label class="input-label">SYS (Top)</label>
+                    <input type="number" id="bpSysInput" class="modal-input highlight-bp" placeholder="120" />
+                </div>
+                <div style="flex: 1;">
+                    <label class="input-label">DIA (Bottom)</label>
+                    <input type="number" id="bpDiaInput" class="modal-input highlight-bp" placeholder="80" />
+                </div>
+            </div>
+            <label class="input-label">Pulse (bpm - Optional)</label>
+            <input type="number" id="bpPulseInput" class="modal-input" placeholder="72" />
+            <label class="input-label">Notes (Optional)</label>
+            <input type="text" id="bpNotes" class="modal-input" placeholder="e.g. Feeling stressed..." style="font-size: 14px;" />
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeBPModal()">Cancel</button>
+                <button class="btn-save bp-btn" onclick="saveBPReading()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="cameraOverlay" class="camera-overlay">
+        <div class="camera-header">
+            <button onclick="closeCamera()" class="close-btn"><span class="material-symbols-outlined">close</span></button>
+            <h3 id="cameraTitle" style="margin:0;">Scan Monitor</h3>
+            <div style="width: 24px;"></div>
+        </div>
+        <div class="video-container">
+            <video id="cameraFeed" autoplay playsinline></video>
+            <div id="scanTargetBox" class="scan-box"><div class="scan-instruction">Align numbers inside box</div></div>
+            <canvas id="hiddenCanvas" style="display:none;"></canvas>
+        </div>
+        <div class="camera-controls">
+            <button id="captureBtn" class="capture-btn" onclick="captureAndReadImage()">
+                <span class="material-symbols-outlined" id="captureIcon">document_scanner</span> 
+                <span id="captureText">Extract Data</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function setDynamicGreeting() {
+            const currentHour = new Date().getHours();
+            let timeGreeting = "Good evening";
+            if (currentHour < 12) timeGreeting = "Good morning";
+            else if (currentHour < 18) timeGreeting = "Good afternoon";
+            document.getElementById('dynamicGreeting').innerText = `${timeGreeting}, Sita`;
+        }
+
+        let currentTab = 'home'; 
+        let glucoseData = [];
+        let bpData = [];
+        
+        function loadData() {
+            const savedGlucose = localStorage.getItem('myVitalsGlucose');
+            if (savedGlucose) glucoseData = JSON.parse(savedGlucose);
+            
+            const savedBP = localStorage.getItem('myVitalsBP');
+            if (savedBP) bpData = JSON.parse(savedBP);
+        }
+
+        function saveData() {
+            localStorage.setItem('myVitalsGlucose', JSON.stringify(glucoseData));
+            localStorage.setItem('myVitalsBP', JSON.stringify(bpData));
+        }
+
+        function updateDashboardStats() {
+            if (glucoseData.length > 0) {
+                document.getElementById('latestGlucoseText').innerText = `Latest: ${glucoseData[0].value} mg/dL`;
+            } else {
+                document.getElementById('latestGlucoseText').innerText = `Latest: -- mg/dL`;
+            }
+
+            if (bpData.length > 0) {
+                document.getElementById('latestBPText').innerText = `Latest: ${bpData[0].sys}/${bpData[0].dia} mmHg`;
+            } else {
+                document.getElementById('latestBPText').innerText = `Latest: --/-- mmHg`;
+            }
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active-home');
+                el.classList.remove('active-glucose');
+                el.classList.remove('active-bp');
+            });
+
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            
+            const fab = document.getElementById('mainFab');
+            
+            if (tab === 'home') {
+                document.getElementById('nav-home').classList.add('active-home');
+                fab.style.display = 'none'; 
+                updateGlucoseChart();
+                updateBPChart();
+            } 
+            else if (tab === 'glucose') {
+                document.getElementById('nav-glucose').classList.add('active-glucose');
+                fab.style.display = 'flex';
+                fab.classList.remove('bp-mode');
+                document.getElementById('fabText').innerText = 'Scan Glucose';
+            } 
+            else if (tab === 'bp') {
+                document.getElementById('nav-bp').classList.add('active-bp');
+                fab.style.display = 'flex';
+                fab.classList.add('bp-mode');
+                document.getElementById('fabText').innerText = 'Scan Pressure';
+            }
+        }
+
+        function renderGlucoseHistory() {
+            const container = document.getElementById('glucose-history-container');
+            container.innerHTML = ''; 
+            if(glucoseData.length === 0) { container.innerHTML = '<p style="text-align:center; color:#6B7280; padding: 20px;">No readings yet.</p>'; }
+            else {
+                glucoseData.forEach(item => {
+                    let icon = item.context === 'Random' ? 'schedule' : (item.context === 'Fasting' ? 'wb_sunny' : 'restaurant');
+                    let iconColor = item.context === 'Random' ? 'var(--emerald-green)' : (item.context === 'Fasting' ? '#F59E0B' : '#8B5CF6');
+                    const notesHtml = item.notes ? `<span class="notes">"${item.notes}"</span>` : '';
+
+                    const html = `
+                        <div class="history-item">
+                            <div class="history-info">
+                                <span class="reading">${item.value} mg/dL</span> <span class="context">- ${item.context}</span>
+                                <span class="time">${item.date}, ${item.time}</span>
+                                ${notesHtml}
+                            </div>
+                            <div class="history-actions">
+                                <span class="material-symbols-outlined history-icon" style="color: ${iconColor}">${icon}</span>
+                                <button class="delete-btn" onclick="deleteGlucose(${item.id})"><span class="material-symbols-outlined">delete</span></button>
+                            </div>
+                        </div>`;
+                    container.insertAdjacentHTML('beforeend', html);
+                });
+            }
+            updateDashboardStats();
+            if (currentTab === 'home') updateGlucoseChart();
+        }
+
+        function renderBPHistory() {
+            const container = document.getElementById('bp-history-container');
+            container.innerHTML = ''; 
+            if(bpData.length === 0) { container.innerHTML = '<p style="text-align:center; color:#6B7280; padding: 20px;">No readings yet.</p>'; }
+            else {
+                bpData.forEach(item => {
+                    const pulseHtml = item.pulse ? `<span class="context"> | Pulse: ${item.pulse} bpm</span>` : '';
+                    const notesHtml = item.notes ? `<span class="notes">"${item.notes}"</span>` : '';
+
+                    const html = `
+                        <div class="history-item bp-item">
+                            <div class="history-info">
+                                <span class="reading" style="color: var(--bp-red);">${item.sys}/${item.dia} mmHg</span> 
+                                ${pulseHtml}
+                                <span class="time">${item.date}, ${item.time}</span>
+                                ${notesHtml}
+                            </div>
+                            <div class="history-actions">
+                                <span class="material-symbols-outlined history-icon" style="color: var(--bp-red);">favorite</span>
+                                <button class="delete-btn" onclick="deleteBP(${item.id})"><span class="material-symbols-outlined">delete</span></button>
+                            </div>
+                        </div>`;
+                    container.insertAdjacentHTML('beforeend', html);
+                });
+            }
+            updateDashboardStats();
+            if (currentTab === 'home') updateBPChart();
+        }
+
+        function saveGlucoseReading() {
+            const val = document.getElementById('glucoseInput').value;
+            if(!val) { alert("Please enter a reading value."); return; }
+            const now = new Date();
+            glucoseData.unshift({ id: Date.now(), value: parseInt(val), context: document.getElementById('glucoseContext').value, notes: document.getElementById('glucoseNotes').value, date: now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+            saveData(); renderGlucoseHistory(); closeGlucoseModal();
+        }
+
+        function saveBPReading() {
+            const sys = document.getElementById('bpSysInput').value;
+            const dia = document.getElementById('bpDiaInput').value;
+            if(!sys || !dia) { alert("Please enter both Systolic and Diastolic values."); return; }
+            const now = new Date();
+            bpData.unshift({ id: Date.now(), sys: parseInt(sys), dia: parseInt(dia), pulse: document.getElementById('bpPulseInput').value, notes: document.getElementById('bpNotes').value, date: now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+            saveData(); renderBPHistory(); closeBPModal();
+        }
+
+        function deleteGlucose(id) { glucoseData = glucoseData.filter(item => item.id !== id); saveData(); renderGlucoseHistory(); }
+        function deleteBP(id) { bpData = bpData.filter(item => item.id !== id); saveData(); renderBPHistory(); }
+
+        function openGlucoseModal(scannedVal = "") { document.getElementById('glucoseInput').value = scannedVal; document.getElementById('glucoseNotes').value = ""; document.getElementById('glucoseModalTitle').innerText = scannedVal ? "Verify Scanned Glucose" : "Add Glucose Reading"; document.getElementById('glucoseModal').classList.add('active'); }
+        function closeGlucoseModal() { document.getElementById('glucoseModal').classList.remove('active'); }
+        
+        function openBPModal(sys = "", dia = "", pulse = "") { document.getElementById('bpSysInput').value = sys; document.getElementById('bpDiaInput').value = dia; document.getElementById('bpPulseInput').value = pulse; document.getElementById('bpNotes').value = ""; document.getElementById('bpModalTitle').innerText = sys ? "Verify Scanned BP" : "Add BP Reading"; document.getElementById('bpModal').classList.add('active'); }
+        function closeBPModal() { document.getElementById('bpModal').classList.remove('active'); }
+
+        const cameraOverlay = document.getElementById('cameraOverlay');
+        const cameraFeed = document.getElementById('cameraFeed');
+        const hiddenCanvas = document.getElementById('hiddenCanvas');
+        let stream = null;
+
+        async function openCamera() { 
+            cameraOverlay.classList.add('active'); 
+            const scanBox = document.getElementById('scanTargetBox');
+            if(currentTab === 'bp') {
+                document.getElementById('cameraTitle').innerText = "Scan BP Monitor";
+                scanBox.classList.add('bp-mode'); 
+            } else {
+                document.getElementById('cameraTitle').innerText = "Scan Glucometer";
+                scanBox.classList.remove('bp-mode');
+            }
+            try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); cameraFeed.srcObject = stream; } 
+            catch (err) { alert("Please allow camera permissions."); closeCamera(); } 
+        }
+
+        function closeCamera() { 
+            cameraOverlay.classList.remove('active'); 
+            if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; } 
+            document.getElementById('captureBtn').disabled = false; document.getElementById('captureText').innerText = "Extract Data";
+        }
+
+        async function captureAndReadImage() {
+            document.getElementById('captureBtn').disabled = true; document.getElementById('captureText').innerText = "Analyzing...";
+            hiddenCanvas.width = cameraFeed.videoWidth; hiddenCanvas.height = cameraFeed.videoHeight;
+            hiddenCanvas.getContext('2d').drawImage(cameraFeed, 0, 0, hiddenCanvas.width, hiddenCanvas.height);
+
+            try {
+                const result = await Tesseract.recognize(hiddenCanvas, 'eng');
+                const text = result.data.text;
+                const numbers = text.match(/\b\d{2,3}\b/g); 
+                closeCamera();
+
+                if (currentTab === 'glucose') {
+                    if (numbers && numbers[0]) openGlucoseModal(numbers[0]);
+                    else { alert("Could not detect number clearly."); openGlucoseModal(); }
+                } else {
+                    if (numbers && numbers.length >= 2) {
+                        const sys = Math.max(parseInt(numbers[0]), parseInt(numbers[1])); 
+                        const dia = Math.min(parseInt(numbers[0]), parseInt(numbers[1]));
+                        const pulse = numbers.length >= 3 ? numbers[2] : "";
+                        openBPModal(sys, dia, pulse);
+                    } else { alert("Could not detect both SYS and DIA clearly."); openBPModal(); }
+                }
+            } catch (err) { alert("Scanner error."); closeCamera(); if(currentTab==='glucose') openGlucoseModal(); else openBPModal(); }
+        }
+
+        let glucoseChartInst = null; let bpChartInst = null;
+        
+        function updateGlucoseChart() {
+            if (typeof Chart === 'undefined') return; 
+            
+            const ctx = document.getElementById('glucoseChart').getContext('2d');
+            let grad = ctx.createLinearGradient(0, 0, 0, 400); grad.addColorStop(0, 'rgba(0, 123, 255, 0.5)'); grad.addColorStop(1, 'rgba(0, 123, 255, 0.0)');
+            const chartData = glucoseData.slice(0, 7).map(item => item.value).reverse(); const chartLabels = glucoseData.slice(0, 7).map(item => item.date).reverse();
+            if (glucoseChartInst) glucoseChartInst.destroy();
+            glucoseChartInst = new Chart(ctx, { type: 'line', data: { labels: chartLabels.length ? chartLabels : [''], datasets: [{ data: chartData.length ? chartData : [0], borderColor: '#007BFF', backgroundColor: grad, borderWidth: 3, pointBackgroundColor: '#4CAF50', fill: true, tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } } } });
+        }
+
+        function updateBPChart() {
+            if (typeof Chart === 'undefined') return; 
+
+            const ctx = document.getElementById('bpChart').getContext('2d');
+            const sysData = bpData.slice(0, 7).map(item => item.sys).reverse();
+            const diaData = bpData.slice(0, 7).map(item => item.dia).reverse();
+            const labels = bpData.slice(0, 7).map(item => item.date).reverse();
+            if (bpChartInst) bpChartInst.destroy();
+            bpChartInst = new Chart(ctx, { type: 'line', data: { labels: labels.length ? labels : [''], datasets: [
+                { label: 'SYS', data: sysData.length ? sysData : [0], borderColor: '#F43F5E', borderWidth: 3, tension: 0.3, pointBackgroundColor: '#F43F5E' },
+                { label: 'DIA', data: diaData.length ? diaData : [0], borderColor: '#8B5CF6', borderWidth: 3, tension: 0.3, pointBackgroundColor: '#8B5CF6' }
+            ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } } } });
+        }
+
+        function downloadPDFReport() {
+            const { jsPDF } = window.jspdf; const doc = new jsPDF();
+            let yPos = 20;
+
+            doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.setTextColor(0, 51, 102); 
+            doc.text("myVitals - Full Medical Report", 20, yPos); yPos += 10;
+            doc.setFontSize(11); doc.setFont("helvetica", "normal"); doc.setTextColor(100, 100, 100); 
+            doc.text("Generated on: " + new Date().toLocaleDateString(), 20, yPos); yPos += 10;
+            doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.5); doc.line(20, yPos, 190, yPos); yPos += 15;
+
+            // Glucose Section
+            doc.setFontSize(16); doc.setFont("helvetica", "bold"); doc.setTextColor(0, 123, 255); 
+            doc.text("Blood Glucose Log", 20, yPos); yPos += 10;
+            doc.setFontSize(11); doc.setFont("helvetica", "normal"); doc.setTextColor(50, 50, 50);
+            if(glucoseData.length === 0) { doc.text("No data recorded.", 20, yPos); yPos += 10; }
+            glucoseData.forEach(item => { 
+                let t = `• ${item.date}, ${item.time} | ${item.value} mg/dL | ${item.context}`; if (item.notes) t += ` | Note: ${item.notes}`;
+                const split = doc.splitTextToSize(t, 170); doc.text(split, 20, yPos); yPos += (8 * split.length); 
+            });
+            yPos += 10;
+
+            // BP Section
+            doc.setFontSize(16); doc.setFont("helvetica", "bold"); doc.setTextColor(244, 63, 94); 
+            doc.text("Blood Pressure Log", 20, yPos); yPos += 10;
+            doc.setFontSize(11); doc.setFont("helvetica", "normal"); doc.setTextColor(50, 50, 50);
+            if(bpData.length === 0) { doc.text("No data recorded.", 20, yPos); yPos += 10; }
+            bpData.forEach(item => { 
+                let t = `• ${item.date}, ${item.time} | ${item.sys}/${item.dia} mmHg`; if(item.pulse) t += ` | Pulse: ${item.pulse}`; if (item.notes) t += ` | Note: ${item.notes}`;
+                const split = doc.splitTextToSize(t, 170); doc.text(split, 20, yPos); yPos += (8 * split.length); 
+            });
+
+            doc.save("myVitals_Full_Report.pdf");
+        }
+
+        window.onload = () => {
+            setDynamicGreeting();
+            loadData(); 
+            renderGlucoseHistory(); 
+            renderBPHistory(); 
+            switchTab('home'); 
+        };
+    </script>
+</body>
+</html>
